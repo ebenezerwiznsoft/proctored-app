@@ -36,7 +36,7 @@ const refresh = async (req) => {
             throw new Error("User belonging to this token no longer exists.");
         }
 
-        if (user.isDeleted) {
+        if (user.isDeleted || user.isActive === false) {
             throw new Error("This account has been deactivated. Please contact support.");
         }
 
@@ -74,7 +74,7 @@ const login = async (req) => {
             throw new Error(messages.INVALID_CREDENTIALS);
         }
 
-        if (user.isDeleted) {
+        if (user.isDeleted || user.isActive === false) {
             throw new Error("This account has been deactivated. Please contact support.");
         }
 
@@ -91,7 +91,8 @@ const login = async (req) => {
             refreshToken,
             userId: user._id,
             email: user.email,
-            role: user.role
+            role: user.role,
+            theme: user.theme // Include theme in login response
         };
 
     } catch (err) {
@@ -126,8 +127,31 @@ const register = async (req) => {
     }
 }
 
+const updateTheme = async (req) => {
+    try {
+        const { theme } = req.body;
+        if (!['light', 'dark'].includes(theme)) {
+            throw new Error("Invalid theme selection");
+        }
+
+        const user = await User.findById(req.userId);
+        if (!user) {
+            throw new Error("User not found");
+        }
+
+        user.theme = theme;
+        await user.save();
+
+        return { success: true, theme: user.theme };
+    } catch (err) {
+        console.error("Theme Update Error:", err);
+        throw err;
+    }
+};
+
 export default {
     login,
     register,
-    refresh
-}
+    refresh,
+    updateTheme
+};

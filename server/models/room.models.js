@@ -4,13 +4,11 @@ const roomSchema = new mongoose.Schema({
     name: {
         type: String,
         required: true,
-        unique: true,
         trim: true
     },
     proctor: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true
+        ref: "User"
     },
     exams: [{
         type: mongoose.Schema.Types.ObjectId,
@@ -26,6 +24,12 @@ const roomSchema = new mongoose.Schema({
     }
 }, {
     timestamps: true
+});
+
+// Partial index: Uniqueness only enforced for non-deleted rooms
+roomSchema.index({ name: 1 }, {
+    unique: true,
+    partialFilterExpression: { isDeleted: false }
 });
 
 const Room = mongoose.model("Room", roomSchema);

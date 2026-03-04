@@ -21,7 +21,7 @@ let userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ["CANDIDATE", "ADMIN", "PROCTOR"],
+        enum: ["CANDIDATE", "ADMIN", "PROCTOR", "SUPERUSER"],
         default: "CANDIDATE"
     },
     dob: {
@@ -30,6 +30,18 @@ let userSchema = new mongoose.Schema({
     isDeleted: {
         type: Boolean,
         default: false
+    },
+    isActive: {
+        type: Boolean,
+        default: true
+    },
+    deletedAt: {
+        type: Date
+    },
+    theme: {
+        type: String,
+        enum: ['light', 'dark'],
+        default: 'light'
     }
 
 },

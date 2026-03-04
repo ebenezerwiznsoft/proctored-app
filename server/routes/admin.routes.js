@@ -27,7 +27,7 @@ const router = express.Router();
 
 // Protect all routes below
 router.use(protect);
-router.use(restrictTo('ADMIN'));
+router.use(restrictTo('ADMIN', 'SUPERUSER'));
 
 // Dashboard Route
 router.get('/dashboard-stats', getDashboardStats);

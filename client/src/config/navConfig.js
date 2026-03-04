@@ -6,6 +6,7 @@ import {
   faHistory,
   faLayerGroup,
   faUserShield,
+  faUsers
 } from "@fortawesome/free-solid-svg-icons";
 
 export const adminNav = [
@@ -75,4 +76,35 @@ export const proctorNav = [
     permission: "VIEW_PROCTOR_DASHBOARD",
   },
 ];
-
+export const superUserNav = [
+  {
+    label: "Dashboard",
+    path: "/superuser",
+    icon: faTachometerAlt,
+    permission: "VIEW_SUPERUSER_DASHBOARD",
+  },
+  {
+    label: "Courses",
+    path: "/superuser/courses",
+    icon: faBook,
+    permission: "MANAGE_COURSES",
+  },
+  {
+    label: "User Management",
+    path: "/superuser/users",
+    icon: faUsers,
+    permission: "MANAGE_USERS",
+  },
+  {
+    label: "Audit Logs",
+    path: "/superuser/audit-logs",
+    icon: faHistory,
+    permission: "VIEW_AUDIT_LOGS",
+  },
+  {
+    label: "Customize",
+    path: "/superuser/customize",
+    icon: faLayerGroup,
+    permission: "MANAGE_CUSTOMIZATION",
+  },
+];

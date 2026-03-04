@@ -31,7 +31,7 @@ const router = express.Router();
 // Public route to get settings (for login page)
 router.get("/", getSettings);
 
-// Admin only route to update settings
-router.patch("/", protect, restrictTo('ADMIN'), upload.single('logoFile'), updateSettings);
+// Admin and SuperUser only route to update settings
+router.patch("/", protect, restrictTo('ADMIN', 'SUPERUSER'), upload.single('logoFile'), updateSettings);
 
 export default router;

@@ -645,6 +645,7 @@ const AdminExamsPage = () => {
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [total, setTotal] = useState(0);
+    const [scheduledTotal, setScheduledTotal] = useState(0);
     const [currentPage, setCurrentPage] = useState(1);
     const [search, setSearch] = useState('');
     const [searchInput, setSearchInput] = useState('');
@@ -678,6 +679,7 @@ const AdminExamsPage = () => {
             });
             setExams(res.data.data);
             setTotal(res.data.total);
+            setScheduledTotal(res.data.scheduledCount);
         } catch (err) {
             console.error("Failed to fetch exams:", err);
         } finally {
@@ -932,7 +934,7 @@ const AdminExamsPage = () => {
                         <div>
                             <h1 className="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Examinations</h1>
                             <p className="text-slate-500 dark:text-slate-400 font-medium text-sm flex items-center gap-2 mt-0.5">
-                                <BookOpen size={14} /> Total <span className="font-bold text-slate-800 dark:text-slate-200">{total}</span> scheduled tests
+                                <BookOpen size={14} /> Total <span className="font-bold text-slate-800 dark:text-slate-200">{hasActiveFilters ? total : scheduledTotal}</span> {hasActiveFilters ? 'results found' : 'scheduled tests'}
                             </p>
                         </div>
                     </div>

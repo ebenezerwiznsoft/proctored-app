@@ -22,7 +22,7 @@ const SideNav = ({ navItems, isCollapsed, onNavClick }) => {
           <NavLink
             key={item.path}
             to={item.path}
-            end={item.path === "/admin" || item.path === "/proctor"}
+            end={item.path === "/admin" || item.path === "/proctor" || item.path === "/superuser"}
             onClick={onNavClick}
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 

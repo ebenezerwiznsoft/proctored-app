@@ -478,7 +478,6 @@ const RoomModal = ({ room, onClose, onSaved }) => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!name.trim()) return setError("Room name is required");
-        if (!proctorId) return setError("Please select a proctor");
 
         setLoading(true);
         setError('');
@@ -541,6 +540,25 @@ const RoomModal = ({ room, onClose, onSaved }) => {
                         <div className="space-y-2">
                             <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">Assign Proctor</label>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-1">
+                                <button
+                                    key="unassigned"
+                                    type="button"
+                                    onClick={() => setProctorId('')}
+                                    className={`flex items-center gap-3 p-3 rounded-2xl border-2 transition-all text-left border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-800`}
+                                    style={{
+                                        borderColor: !proctorId ? brandColor : undefined,
+                                        backgroundColor: !proctorId ? `${brandColor}10` : undefined,
+                                        color: !proctorId ? brandColor : undefined
+                                    }}
+                                >
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs bg-slate-100 text-slate-400`} style={{ backgroundColor: !proctorId ? brandColor : undefined, color: !proctorId ? 'white' : undefined }}>
+                                        <X size={14} />
+                                    </div>
+                                    <div>
+                                        <p className="font-bold text-sm leading-none text-slate-400">Not Assigned</p>
+                                        <p className="text-[10px] opacity-70 mt-1 truncate">Assign later</p>
+                                    </div>
+                                </button>
                                 {proctors.map((p) => (
                                     <button
                                         key={p._id}

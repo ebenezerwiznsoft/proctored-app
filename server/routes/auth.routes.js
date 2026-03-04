@@ -31,5 +31,19 @@ router.post("/refresh", async (req, res) => {
     }
 });
 
+import { protect } from "../middlewares/auth.middleware.js";
+
+router.patch("/theme", protect, async (req, res) => {
+    try {
+        // Pass req.user._id to req.userId if that's what controller expects, 
+        // or update controller to use req.user._id
+        req.userId = req.user._id;
+        const response = await authController.updateTheme(req, res);
+        res.status(httpStatus.SUCCESS).json(response);
+    } catch (err) {
+        res.status(httpStatus.BAD_REQUEST).json({ message: err.message });
+    }
+});
+
 export default router;
 

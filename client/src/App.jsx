@@ -13,6 +13,12 @@ import AdminProctorsPage from './pages/admin/AdminProctorsPage/AdminProctorsPage
 import AdminRoomsPage from './pages/admin/AdminRoomsPage/AdminRoomsPage'
 import AdminExamResultsPage from './pages/admin/AdminExamResultsPage/AdminExamResultsPage'
 import AdminCustomizePage from './pages/admin/AdminCustomizePage/AdminCustomizePage'
+import SuperUserLayout from './pages/superuser/SuperUserLayout/SuperUserLayout'
+import SuperUserDashboardPage from './pages/superuser/SuperUserDashboardPage/SuperUserDashboardPage'
+import SuperUserUsersPage from './pages/superuser/SuperUserUsersPage/SuperUserUsersPage'
+import SuperUserCoursesPage from './pages/superuser/SuperUserCoursesPage/SuperUserCoursesPage'
+import SuperUserAuditLogsPage from './pages/superuser/SuperUserAuditLogsPage/SuperUserAuditLogsPage'
+import SuperUserCustomizePage from './pages/superuser/SuperUserCustomizePage/SuperUserCustomizePage'
 import { BrandingProvider } from './context/BrandingContext'
 import ProctorLayout from './pages/proctor/ProctorLayout/ProctorLayout'
 import ProctorDashboard from './pages/proctor/ProctorDashboard/ProctorDashboard'
@@ -63,6 +69,21 @@ function App() {
           <Route path="" element={<ProctorDashboard />} />
           <Route path="room/:id" element={<ProctorControlCenter />} />
           <Route path="session-history" element={<ProctorSessionHistory />} />
+        </Route>
+
+        <Route
+          path="/superuser"
+          element={
+            <ProtectedRoute allowedRole="SUPERUSER">
+              <SuperUserLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="" element={<SuperUserDashboardPage />} />
+          <Route path="users" element={<SuperUserUsersPage />} />
+          <Route path="courses" element={<SuperUserCoursesPage />} />
+          <Route path="audit-logs" element={<SuperUserAuditLogsPage />} />
+          <Route path="customize" element={<SuperUserCustomizePage />} />
         </Route>
 
         <Route

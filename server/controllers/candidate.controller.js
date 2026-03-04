@@ -190,6 +190,7 @@ export const getAllCandidates = catchAsync(async (req, res, next) => {
     const role = req.query.role || 'CANDIDATE';
     const filter = {
         role,
+        isDeleted: { $ne: true },
         ...(search && {
             $or: [
                 { firstName: { $regex: search, $options: 'i' } },
@@ -348,7 +349,12 @@ export const registerCandidateForExam = catchAsync(async (req, res, next) => {
         performedBy: req.user._id,
         targetType: 'Registration',
         targetId: registration._id,
-        details: { candidateId, examId, examTitle: exam.title },
+        details: {
+            candidateId,
+            candidateName: `${candidate.firstName} ${candidate.lastName}`,
+            examId,
+            examTitle: exam.title
+        },
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
     });
@@ -358,19 +364,31 @@ export const registerCandidateForExam = catchAsync(async (req, res, next) => {
 // Update candidate details
 export const updateCandidate = catchAsync(async (req, res, next) => {
     const { id } = req.params;
-    const { firstName, lastName, dob } = req.body;
+    const { firstName, lastName, dob, isActive } = req.body;
 
     const candidate = await User.findOne({ _id: id });
-    if (!candidate || candidate.role === 'ADMIN') {
+    if (!candidate || (candidate.role === 'ADMIN' && req.user.role !== 'SUPERUSER')) {
         return next(new AppError("User not found or cannot be modified!", httpStatus.NOT_FOUND));
     }
 
-    const oldData = { firstName: candidate.firstName, lastName: candidate.lastName, email: candidate.email, dob: candidate.dob, role: candidate.role };
+    const oldData = {
+        firstName: candidate.firstName,
+        lastName: candidate.lastName,
+        email: candidate.email,
+        dob: candidate.dob,
+        role: candidate.role,
+        isActive: candidate.isActive
+    };
 
-    candidate.firstName = firstName || candidate.firstName;
-    candidate.lastName = lastName || candidate.lastName;
-    candidate.dob = dob || candidate.dob;
-    candidate.role = req.body.role || candidate.role;
+    if (firstName !== undefined) candidate.firstName = firstName;
+    if (lastName !== undefined) candidate.lastName = lastName;
+    if (dob !== undefined) candidate.dob = dob;
+    if (req.body.role !== undefined) candidate.role = req.body.role;
+
+    // Handle Deactivation/Activation (New)
+    if (typeof isActive === 'boolean') {
+        candidate.isActive = isActive;
+    }
 
 
     // Optional: Update password if name or dob changed? 
@@ -384,7 +402,17 @@ export const updateCandidate = catchAsync(async (req, res, next) => {
         performedBy: req.user._id,
         targetType: 'User',
         targetId: candidate._id,
-        details: { before: oldData, after: { firstName, lastName, email, dob } },
+        details: {
+            before: oldData,
+            after: {
+                firstName: candidate.firstName,
+                lastName: candidate.lastName,
+                email: candidate.email,
+                dob: candidate.dob,
+                role: candidate.role,
+                isActive: candidate.isActive
+            }
+        },
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
     });
@@ -395,23 +423,25 @@ export const updateCandidate = catchAsync(async (req, res, next) => {
     return res.status(httpStatus.SUCCESS).json(candidateObj);
 });
 
-// Delete a candidate (Hard delete for now as per system design for users, or soft delete if isDeleted exists)
+// Delete a candidate (Soft delete)
 export const deleteCandidate = catchAsync(async (req, res, next) => {
     const { id } = req.params;
 
-    const candidate = await User.findOne({ _id: id, role: 'CANDIDATE' });
+    const candidate = await User.findOne({ _id: id, role: 'CANDIDATE', isDeleted: { $ne: true } });
     if (!candidate) {
         return next(new AppError("Candidate not found!", httpStatus.NOT_FOUND));
     }
 
-    await User.findByIdAndDelete(id);
+    candidate.isDeleted = true;
+    candidate.deletedAt = new Date();
+    await candidate.save();
 
     await auditLogger({
         action: 'DELETE',
         performedBy: req.user._id,
         targetType: 'User',
         targetId: id,
-        details: { firstName: candidate.firstName, lastName: candidate.lastName, email: candidate.email },
+        details: { firstName: candidate.firstName, lastName: candidate.lastName, email: candidate.email, status: 'SOFT_DELETED' },
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
     });
@@ -528,6 +558,12 @@ export const removeCandidateFromExam = catchAsync(async (req, res, next) => {
         return next(new AppError("Candidate ID and Exam ID are required!", httpStatus.BAD_REQUEST));
     }
 
+    // Fetch details for audit log before deletion (or use find returns if details are needed)
+    const [candidate, exam] = await Promise.all([
+        User.findById(candidateId),
+        Exam.findById(examId)
+    ]);
+
     const registration = await Registration.findOneAndDelete({
         candidate: candidateId,
         exam: examId
@@ -542,7 +578,12 @@ export const removeCandidateFromExam = catchAsync(async (req, res, next) => {
         performedBy: req.user._id,
         targetType: 'Registration',
         targetId: registration._id,
-        details: { candidateId, examId },
+        details: {
+            candidateId,
+            candidateName: candidate ? `${candidate.firstName} ${candidate.lastName}` : 'Unknown Candidate',
+            examId,
+            examTitle: exam ? exam.title : 'Unknown Exam'
+        },
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
     });

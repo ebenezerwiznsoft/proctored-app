@@ -9,7 +9,7 @@ import api from '../../../services/api';
 const ProctorLightLogin = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const { brandName, logoUrl } = useBranding();
+  const { brandName, logoUrl, updatePersonalTheme } = useBranding();
   const brandColor = '#2563eb';
 
   // Force login page to always render in light mode, even if app theme is dark
@@ -38,15 +38,22 @@ const ProctorLightLogin = () => {
 
     try {
       const res = await api.post('/api/auth/login', { email, password });
-      const { accessToken, refreshToken, userId, role } = res.data;
+      const { accessToken, refreshToken, userId, role, theme: userTheme } = res.data;
 
       localStorage.setItem('access_token', accessToken);
       localStorage.setItem('refresh_token', refreshToken);
 
-      login(userId, role, email);
+      // Sync theme returned from server to local state
+      if (userTheme) {
+        updatePersonalTheme(userTheme);
+      }
+
+      login(userId, role, email, userTheme);
 
       if (role === 'ADMIN') {
         navigate('/admin');
+      } else if (role === 'SUPERUSER') {
+        navigate('/superuser');
       } else if (role === 'PROCTOR') {
         navigate('/proctor');
       } else if (role === 'CANDIDATE') {

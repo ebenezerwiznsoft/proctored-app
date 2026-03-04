@@ -23,6 +23,10 @@ export const getDashboardStats = catchAsync(async (req, res, next) => {
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
     sevenDaysAgo.setHours(0, 0, 0, 0);
 
+    // Get superuser IDs to exclude them from recent activity
+    const superusers = await User.find({ role: 'SUPERUSER' }).select('_id');
+    const superuserIds = superusers.map(u => u._id);
+
     const [
         totalExams,
         activeExams,
@@ -40,7 +44,7 @@ export const getDashboardStats = catchAsync(async (req, res, next) => {
         }),
         User.countDocuments({ role: 'CANDIDATE', isDeleted: { $ne: true } }),
         User.countDocuments({ role: 'PROCTOR', isDeleted: { $ne: true } }),
-        AuditLog.find()
+        AuditLog.find({ performedBy: { $nin: superuserIds } })
             .sort({ createdAt: -1 })
             .limit(10)
             .populate('performedBy', 'firstName lastName role'),
@@ -259,7 +263,14 @@ export const getAllAuditLogs = catchAsync(async (req, res, next) => {
     const limit = Math.max(parseInt(req.query.limit) || 20, 1);
     const { action, targetType } = req.query;
 
-    const filter = {};
+    // 1. Identify all Superusers to exclude their logs from the Admin view
+    const superusers = await User.find({ role: 'SUPERUSER' }).select('_id');
+    const superuserIds = superusers.map(u => u._id);
+
+    const filter = {
+        performedBy: { $nin: superuserIds }
+    };
+
     if (action) filter.action = action;
     if (targetType) filter.targetType = targetType;
 
@@ -268,7 +279,7 @@ export const getAllAuditLogs = catchAsync(async (req, res, next) => {
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit)
-            .populate('performedBy', 'firstName lastName email'),
+            .populate('performedBy', 'firstName lastName email role'),
         AuditLog.countDocuments(filter),
     ]);
 
@@ -472,7 +483,7 @@ export const getAllExams = catchAsync(async (req, res, next) => {
         filter.startTime = { ...(filter.startTime || {}), ...dateFilter };
     }
 
-    const [exams, total] = await Promise.all([
+    const [exams, total, scheduledCount] = await Promise.all([
         Exam.aggregate([
             { $match: filter },
             {
@@ -526,12 +537,17 @@ export const getAllExams = catchAsync(async (req, res, next) => {
                 }
             }
         ]),
-        Exam.countDocuments(filter)
+        Exam.countDocuments(filter),
+        Exam.countDocuments({
+            isDeleted: { $ne: true },
+            startTime: { $gt: now, $ne: null }
+        })
     ]);
 
     return res.status(httpStatus.SUCCESS).json({
         data: exams,
         total,
+        scheduledCount,
         page,
         totalPages: Math.ceil(total / limit),
     });
@@ -1044,18 +1060,27 @@ export const addProctor = catchAsync(async (req, res, next) => {
 
 export const updateProctor = catchAsync(async (req, res, next) => {
     const { id } = req.params;
-    const { firstName, lastName, dob } = req.body;
+    const { firstName, lastName, dob, isActive } = req.body;
 
     const proctor = await User.findOne({ _id: id, role: 'PROCTOR', isDeleted: { $ne: true } });
     if (!proctor) {
         return next(new AppError("Proctor not found", httpStatus.NOT_FOUND));
     }
 
-    const oldData = { firstName: proctor.firstName, lastName: proctor.lastName, dob: proctor.dob };
+    const oldData = {
+        firstName: proctor.firstName,
+        lastName: proctor.lastName,
+        dob: proctor.dob,
+        isActive: proctor.isActive
+    };
 
     if (firstName) proctor.firstName = firstName;
     if (lastName) proctor.lastName = lastName;
     if (dob) proctor.dob = dob;
+
+    if (typeof isActive === 'boolean') {
+        proctor.isActive = isActive;
+    }
 
     await proctor.save();
 
@@ -1064,7 +1089,15 @@ export const updateProctor = catchAsync(async (req, res, next) => {
         performedBy: req.user._id,
         targetType: 'User',
         targetId: proctor._id,
-        details: { before: oldData, after: { firstName, lastName, dob } },
+        details: {
+            before: oldData,
+            after: {
+                firstName: proctor.firstName,
+                lastName: proctor.lastName,
+                dob: proctor.dob,
+                isActive: proctor.isActive
+            }
+        },
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
     });

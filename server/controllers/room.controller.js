@@ -33,11 +33,28 @@ const findActiveRoomForProctor = async (proctorId, excludeRoomId = null) => {
             }
         },
         {
-            // Only keep rooms that have at least one exam still running or upcoming
+            // A proctor is 'Available' ONLY if all their rooms are 'COMPLETED'.
+            // They are considered 'Busy' (and thus matched here) if any room is:
+            // 1. EMPTY (no exams yet)
+            // 2. DRAFT (has exams with no dates)
+            // 3. LIVE or SCHEDULED (has exams with endTime > now)
             $match: {
-                'examDocs': {
-                    $elemMatch: { endTime: { $gt: now } }
-                }
+                $or: [
+                    { exams: { $size: 0 } }, // EMPTY blocks reassignment
+                    {
+                        'examDocs': {
+                            $elemMatch: {
+                                $or: [
+                                    { startTime: { $exists: false } },
+                                    { startTime: null },
+                                    { endTime: { $exists: false } },
+                                    { endTime: null },
+                                    { endTime: { $gt: now } }
+                                ]
+                            }
+                        }
+                    }
+                ]
             }
         },
         { $limit: 1 }
@@ -127,21 +144,12 @@ export const getAllRooms = catchAsync(async (req, res, next) => {
                                                             $filter: {
                                                                 input: "$examDocs",
                                                                 as: "e",
-                                                                cond: { $not: ["$$e.startTime"] }
-                                                            }
-                                                        }
-                                                    },
-                                                    0
-                                                ]
-                                            },
-                                            allFinished: {
-                                                $eq: [
-                                                    {
-                                                        $size: {
-                                                            $filter: {
-                                                                input: "$examDocs",
-                                                                as: "e",
-                                                                cond: { $gt: ["$$e.endTime", now] }
+                                                                cond: {
+                                                                    $or: [
+                                                                        { $eq: [{ $ifNull: ["$$e.startTime", null] }, null] },
+                                                                        { $eq: [{ $ifNull: ["$$e.endTime", null] }, null] }
+                                                                    ]
+                                                                }
                                                             }
                                                         }
                                                     },
@@ -154,8 +162,7 @@ export const getAllRooms = catchAsync(async (req, res, next) => {
                                                 branches: [
                                                     { case: "$$hasLive", then: "LIVE" },
                                                     { case: "$$hasUpcoming", then: "SCHEDULED" },
-                                                    { case: "$$hasDraft", then: "DRAFT" },
-                                                    { case: "$$allFinished", then: "COMPLETED" }
+                                                    { case: "$$hasDraft", then: "DRAFT" }
                                                 ],
                                                 default: "COMPLETED"
                                             }
@@ -231,21 +238,29 @@ export const createRoom = catchAsync(async (req, res, next) => {
         return next(new AppError("Name and Proctor ID are required!", httpStatus.BAD_REQUEST));
     }
 
-    // Verify proctor exists and has correct role
-    const proctor = await User.findOne({ _id: proctorId, role: 'PROCTOR', isDeleted: { $ne: true } });
-    if (!proctor) {
-        return next(new AppError("Invalid Proctor selected!", httpStatus.BAD_REQUEST));
+    // Check for duplicate name among non-deleted rooms
+    const existingName = await Room.findOne({ name: name.trim(), isDeleted: false });
+    if (existingName) {
+        return next(new AppError(`A room with the name "${name}" already exists and is active.`, httpStatus.BAD_REQUEST));
     }
 
-    // Check if proctor is already assigned to a room with live/upcoming exams
-    const existingRoom = await findActiveRoomForProctor(proctor._id);
-    if (existingRoom) {
-        return next(new AppError(`Proctor is already assigned to an active room: ${existingRoom.name}`, httpStatus.BAD_REQUEST));
+    // Verify proctor exists and has correct role if provided
+    if (proctorId) {
+        const proctor = await User.findOne({ _id: proctorId, role: 'PROCTOR', isDeleted: { $ne: true } });
+        if (!proctor) {
+            return next(new AppError("Invalid Proctor selected!", httpStatus.BAD_REQUEST));
+        }
+
+        // Check if proctor is already assigned to a room with live/upcoming exams
+        const existingRoom = await findActiveRoomForProctor(proctor._id);
+        if (existingRoom) {
+            return next(new AppError(`Proctor is already assigned to an active room: ${existingRoom.name}`, httpStatus.BAD_REQUEST));
+        }
     }
 
     const room = await Room.create({
         name,
-        proctor: proctorId,
+        proctor: proctorId || null,
         exams: examIds || []
     });
 
@@ -285,9 +300,23 @@ export const updateRoom = catchAsync(async (req, res, next) => {
         }
 
         room.proctor = proctorId;
+    } else if (proctorId === null || proctorId === '') {
+        // Explicitly allow unassigning
+        room.proctor = null;
     }
 
-    if (name) room.name = name;
+    if (name) {
+        // Check if another active room already has this name
+        const existingName = await Room.findOne({
+            name: name.trim(),
+            isDeleted: false,
+            _id: { $ne: id }
+        });
+        if (existingName) {
+            return next(new AppError(`Another active room already uses the name "${name}".`, httpStatus.BAD_REQUEST));
+        }
+        room.name = name;
+    }
     if (examIds) room.exams = examIds;
 
     await room.save();

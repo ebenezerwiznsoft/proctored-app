@@ -7,13 +7,14 @@ export function AuthProvider({ children }) {
     const [email, setEmail] = useState(() => localStorage.getItem("email"));
     const [role, setRole] = useState(() => localStorage.getItem("role"));
 
-    const login = (username, role, email) => {
+    const login = (username, role, email, theme) => {
         setUsername(username);
         setRole(role);
         setEmail(email);
         localStorage.setItem("username", username);
         localStorage.setItem("role", role);
         localStorage.setItem("email", email);
+        if (theme) localStorage.setItem("user_personal_theme", theme);
     };
 
     const logout = () => {
@@ -23,6 +24,7 @@ export function AuthProvider({ children }) {
         localStorage.removeItem("username");
         localStorage.removeItem("role");
         localStorage.removeItem("email");
+        localStorage.removeItem("user_personal_theme");
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");
     };
